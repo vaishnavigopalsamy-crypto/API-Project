@@ -1,0 +1,75 @@
+@Auth @UpdateBookingById @Negative
+Feature: Update booking by ID negative tests
+
+  @InvalidID
+  Scenario: User should get expected error messages when trying to update booking by ID using invalid ID
+    Given user enters booking details
+      | firstName | lastName  | depositPaid | email                           | phone           | checkIn    | checkOut   | roomId |
+      | Tripp     | Phelipeau | true        | tphelipeau0@constantcontact.com | +1-500-673-1886 | 2025-08-28 | 2025-09-04 | 314    |
+    And user logged in as an admin
+    And access token is valid
+    When user sends PUT request to update a booking by "invalid" ID
+    Then response code should be 404
+    And booking response should contain the error message "Not Found"
+
+  @NonExistentID
+  Scenario: User should get expected error messages when trying to update booking by ID using non-existent ID
+    Given user enters booking details
+      | firstName | lastName  | depositPaid | email                           | phone           | checkIn    | checkOut   | roomId |
+      | Tripp     | Phelipeau | true        | tphelipeau0@constantcontact.com | +1-500-673-1886 | 2025-08-28 | 2025-09-04 | 415    |
+    And user logged in as an admin
+    And access token is valid
+    When user sends PUT request to update a booking by "123456789" ID
+    Then response code should be 404
+    And booking response should contain the error message "Not Found"
+
+  @InvalidData
+  Scenario Outline: User should get expected error message when trying to update a booking using invalid data
+    Given user enters booking details
+      | firstName | lastName  | depositPaid | email                           | phone           | checkIn    | checkOut   | roomId |
+      | Tripp     | Phelipeau | true        | tphelipeau0@constantcontact.com | +1-500-673-1886 | 2027-08-28 | 2027-09-04 | 416    |
+    When user sends POST request to create a booking
+    Then response code should be 201
+    And booking response should match the "BookingSchema" json scheme
+    And booking response data should match data given by user
+    When user enters booking details
+      | firstName   | lastName   | depositPaid   | email   | phone   | checkIn   | checkOut   | roomId   |
+      | <firstName> | <lastName> | <depositPaid> | <email> | <phone> | <checkIn> | <checkOut> | <roomId> |
+    And user logged in as an admin
+    And access token is valid
+    And user sends PUT request to update a booking using saved data
+    Then response code should be 400
+    And booking response should contain the error message "<errorMessage>"
+
+    Examples:
+      | firstName           | lastName                        | depositPaid | email                           | phone                  | checkIn    | checkOut   | roomId | errorMessage                                                |
+      |                     | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 417    | Firstname should not be blank                               |
+      | NameExactly19CharsL | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 418    | size must be between 3 and 18                               |
+      | ab                  | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 419    | size must be between 3 and 18                               |
+      | Tripp               |                                 | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 420    | Lastname should not be blank                                |
+      | Tripp               | LastNameExactly31CharactersLong | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 421    | size must be between 3 and 30                               |
+      | Tripp               | ab                              | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 | 2025-09-15 | 422    | size must be between 3 and 30                               |
+      | Tripp               | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +123456789101112131415 | 2025-08-31 | 2025-09-15 | 425    | size must be between 11 and 21                              |
+      | Tripp               | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +123456789             | 2025-08-31 | 2025-09-15 | 426    | size must be between 11 and 21                              |
+      | Tripp               | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        |            | 2025-09-15 | 427    | must not be null                                            |
+      | Tripp               | Phelipeau                       | true        | tphelipeau0@constantcontact.com | +1-500-673-1886        | 2025-08-31 |            | 428    | must not be null                                            |
+
+  @KnownIssue
+  Scenario Outline: API currently accepts a booking update with a blank optional contact field
+    Given user enters booking details
+      | firstName | lastName  | depositPaid | email                           | phone           | checkIn    | checkOut   | roomId |
+      | Tripp     | Phelipeau | true        | tphelipeau0@constantcontact.com | +1-500-673-1886 | 2027-08-28 | 2027-09-04 | 416    |
+    When user sends POST request to create a booking
+    Then response code should be 201
+    When user enters booking details
+      | firstName | lastName  | depositPaid | email   | phone   | checkIn    | checkOut   | roomId |
+      | Tripp     | Phelipeau | true        | <email> | <phone> | 2027-08-28 | 2027-09-04 | 416    |
+    And user logged in as an admin
+    And access token is valid
+    And user sends PUT request to update a booking using saved data
+    Then response code should be 200
+
+    Examples:
+      | email                           | phone           |
+      |                                 | +1-500-673-1886 |
+      | tphelipeau0@constantcontact.com |                 |
