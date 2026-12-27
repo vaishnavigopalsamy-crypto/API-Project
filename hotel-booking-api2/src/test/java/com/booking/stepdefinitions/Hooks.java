@@ -1,0 +1,77 @@
+package com.booking.stepdefinitions;
+
+import com.pojo.AuthReq;
+import com.utils.*;
+import io.cucumber.java.Before;
+import io.cucumber.java.BeforeAll;
+import io.cucumber.java.Scenario;
+import io.restassured.RestAssured;
+import io.restassured.builder.RequestSpecBuilder;
+import io.restassured.builder.ResponseSpecBuilder;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
+import io.restassured.specification.ResponseSpecification;
+import org.junit.jupiter.api.Assertions;
+
+import java.io.File;
+
+import static io.restassured.RestAssured.given;
+
+public class Hooks {
+    private TestContext context;
+
+    public Hooks(TestContext context) {
+        this.context = context;
+    }
+
+    @BeforeAll
+    public static void before_or_after_all() {
+        PropertyReader.PropertyReader();
+        new File("target/logs").mkdirs();
+        ReportRenamer.init();
+    }
+
+    @Before(value = "not @noAuth", order = 0)
+    public void beforeScenario(Scenario scenario) {
+        RestAssured.reset();
+        RestAssured.filters(new JsonLoggingFilter());
+        AuthReq authReq = new AuthReq();
+        authReq.setUsername(PropertyReader.getValue("user.username"));
+        authReq.setPassword(PropertyReader.getValue("user.password"));
+
+        Resources resource = Resources.valueOf("GetAuthTokenAPI");
+
+        RequestSpecification request = new RequestSpecBuilder().setBaseUri(PropertyReader.getValue("application.baseURI")).
+                setContentType(ContentType.JSON).build();
+        RequestSpecification res = given().spec(request).body(authReq);
+        ResponseSpecification responseSpecification = new ResponseSpecBuilder()
+                .expectStatusCode(200)
+                .build();
+        Response response = res.when().post(resource.getResource())
+                .then().spec(responseSpecification).extract().response();
+
+        String token = response.getCookie("token");
+        Assertions.assertNotNull(token, "Authentication response did not set the token cookie");
+        context.setSessionContext("token", token);
+    }
+
+    @Before(order = 1)
+    public void setup() {
+        RestAssured.reset();
+        RestAssured.filters(new JsonLoggingFilter());
+        RequestSpecBuilder requestBuilder = new RequestSpecBuilder()
+                .setBaseUri(PropertyReader.getValue("application.baseURI"))
+                .setContentType(ContentType.JSON)
+                .setAccept(PropertyReader.getValue("accept"));
+        String token = context.session.get("token");
+        if (token != null && !token.isBlank()) {
+            requestBuilder.addCookie("token", token);
+        }
+        RequestSpecification request = requestBuilder.build();
+
+        context.requestSpec = given().spec(request);
+        context.postPutRequestSpec = given().spec(request);
+    }
+
+}
